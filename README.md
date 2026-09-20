@@ -249,15 +249,57 @@ backend/data/phishing_dataset.csv
 ### Train Model
 
 ```bash
-python backend/model/train.py
+cd backend
+python model/train.py
 ```
 
 Generated files:
 
 ```text
-backend/model/model.pth
+backend/model/phishing_model.pt
 backend/model/scaler.pkl
+backend/model/feature_columns.pkl
 ```
+
+---
+
+## 📊 Achieved Accuracy & Model Performance
+
+PhishGuard AI's deep neural network (`PhishingNet`) was trained and evaluated on a held-out test split of **2,211 URLs** (1,235 legitimate and 976 phishing).
+
+### Classification Report
+
+| Class | Precision | Recall | F1-Score | Support |
+| :--- | :---: | :---: | :---: | :---: |
+| **Legitimate** | **95.68%** | **98.62%** | **97.13%** | 1,235 |
+| **Phishing** | **98.19%** | **94.36%** | **96.24%** | 976 |
+| **Overall Accuracy** | — | — | **96.74%** | 2,211 |
+| **Macro Average** | 96.93% | 96.49% | **96.68%** | 2,211 |
+| **Weighted Average** | 96.79% | 96.74% | **96.74%** | 2,211 |
+
+---
+
+## 🛡️ Adversarial Robustness Evaluation (Cost-Constrained PGD)
+
+To rigorously assess defensive resilience against adaptive attackers, PhishGuard AI is evaluated using cost-constrained Projected Gradient Descent (PGD) in feature space.
+
+### Run Adversarial Evaluation
+
+```bash
+cd backend
+python constrained_pgd.py --csv data/phishing_dataset.csv
+```
+
+### Adversarial Evaluation Results
+
+| Attacker Threat Model | Budget $b$ | Editable Features | Clean Phishing Recall | Recall Under Attack | Evasion Rate (Caught Samples) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Clean Baseline** | — | 0 | **94.36%** (921 / 976) | — | — |
+| **URL String Only** | 0 | 10 | 94.36% | **0.82%** (8 / 976) | **99.13%** (913 / 921) |
+| **+ TLS Certificate** | 1 | 11 | 94.36% | **0.00%** (0 / 976) | **100.00%** (921 / 921) |
+| **+ Domain Age (All)**| 3 | 30 | 94.36% | **0.00%** (0 / 976) | **100.00%** (921 / 921) |
+
+> **Key Insight**: Attackers can achieve high evasion rates (99.13%) by editing only zero-cost URL string syntax, collapsing phishing recall from 94.36% down to 0.82%. This underscores that resilient anti-phishing systems must verify hosting-tied and historical domain reputation signals rather than relying solely on URL lexical structure.
 
 ---
 
