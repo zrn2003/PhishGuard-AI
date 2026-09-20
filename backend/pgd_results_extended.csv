@@ -1,0 +1,5 @@
+attacker,clean_recall,editable_features,phishing_recall_under_attack,evasion_rate
+URL string only,0.9436475409836066,10,0.008196720853447914,0.991313789359392
++ TLS certificate,0.9436475409836066,11,0.0,1.0
++ Web page content,0.9436475409836066,22,0.0,1.0
++ domain age (all),0.9436475409836066,30,0.0,1.0

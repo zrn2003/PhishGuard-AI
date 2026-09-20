@@ -115,20 +115,33 @@ def train_model(model, train_loader, val_loader, criterion, optimizer, num_epoch
 
 # Load and preprocess data
 print("Loading dataset...")
-if os.path.exists("E:/New folder/phishguard-ai/backend/data/phishing_dataset.csv"):
-    df = pd.read_csv("E:/New folder/phishguard-ai/backend/data/phishing_dataset.csv")
-else:
-    raise FileNotFoundError("The file 'phishing_dataset.csv' does not exist.")
+csv_candidates = [
+    "data/phishing_dataset.csv",
+    "backend/data/phishing_dataset.csv",
+    os.path.join(os.path.dirname(__file__), "..", "data", "phishing_dataset.csv"),
+    os.path.join(os.path.dirname(__file__), "data", "phishing_dataset.csv")
+]
+csv_path = next((p for p in csv_candidates if os.path.exists(p)), None)
+if not csv_path:
+    raise FileNotFoundError("The file 'phishing_dataset.csv' does not exist in any expected path.")
 
+df = pd.read_csv(csv_path)
+print(f"Loaded dataset from: {csv_path}")
 print(f"Dataset shape: {df.shape}")
 
 # Prepare features and target
 feature_columns = [col for col in df.columns if col not in ['Index', 'class']]
-X = df[feature_columns].values
-y = df['class'].values
+X = df[feature_columns].values.astype(np.float32)
+y_raw = df['class'].values
 
-# Convert labels: -1 -> 0 (legitimate), 1 -> 1 (phishing)
-y = np.where(y == -1, 0, y)
+# In the UCI Phishing dataset: -1 = Phishing, 1 = Legitimate.
+# Map: Legitimate (1) -> 0, Phishing (-1) -> 1
+y = np.where(y_raw == -1, 1, 0)
+print(f"Class distribution: Legitimate (0): {(y == 0).sum()}, Phishing (1): {(y == 1).sum()}")
+
+# Set random seeds for reproducibility
+torch.manual_seed(42)
+np.random.seed(42)
 
 # Split data into train, validation, and test sets
 X_temp, X_test, y_temp, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
@@ -180,12 +193,17 @@ with torch.no_grad():
 
 # Print classification report
 print("\nClassification Report:")
-print(classification_report(test_labels, test_predictions, target_names=['Legitimate', 'Phishing']))
+print(classification_report(test_labels, test_predictions, target_names=['Legitimate', 'Phishing'], digits=4))
 
-# Save model and components
-print("\nSaving model and components...")
-torch.save(model.state_dict(), "model/phishing_model.pt")
-joblib.dump(scaler, "model/scaler.pkl")
-joblib.dump(feature_columns, "model/feature_columns.pkl")
+# Save model and components to both local model dir and cwd/model
+save_dirs = [
+    os.path.dirname(__file__),
+    os.path.join(os.getcwd(), "model") if not os.getcwd().endswith("model") else os.getcwd()
+]
+for s_dir in set(save_dirs):
+    os.makedirs(s_dir, exist_ok=True)
+    torch.save(model.state_dict(), os.path.join(s_dir, "phishing_model.pt"))
+    joblib.dump(scaler, os.path.join(s_dir, "scaler.pkl"))
+    joblib.dump(feature_columns, os.path.join(s_dir, "feature_columns.pkl"))
 
-print("Training complete! Model and components saved successfully.")
+print(f"Training complete! Model and components saved successfully to: {save_dirs}")
